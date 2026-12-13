@@ -4,19 +4,24 @@ import (
 	"log"
 	"movie-reservation-system/internal/config"
 	"movie-reservation-system/internal/database"
+	"movie-reservation-system/internal/users"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
 
 func main() {
-	config := config.Load()
+	cfg := config.Load()
 
-	db, err := database.ConnectDB(config)
+	db, err := database.Connect(cfg)
 	if err != nil {
 		log.Fatalf("database connection failed: %v", err)
 	}
-	_ = db
+
+	err = db.AutoMigrate(&users.User{})
+	if err != nil {
+		log.Fatalf("User migration failed: %v", err)
+	}
 
 	router := gin.Default()
 

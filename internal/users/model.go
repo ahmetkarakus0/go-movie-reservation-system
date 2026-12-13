@@ -1,0 +1,25 @@
+package users
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type Role int
+
+const (
+	UserRole Role = iota
+	AdminRole
+)
+
+type User struct {
+	ID              uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	FullName        string     `gorm:"not null" json:"full_name"`
+	Email           string     `gorm:"uniqueIndex;not null" json:"email"`
+	EmailVerifiedAt *time.Time `json:"email_verified_at"`
+	HashedPassword  string     `gorm:"not null" json:"-"`
+	Role            Role       `gorm:"not null" json:"role"`
+	CreatedAt       time.Time  `gorm:"not null;default:now()" json:"created_at"`
+	UpdatedAt       time.Time  `gorm:"not null;default:now()" json:"updated_at"`
+}

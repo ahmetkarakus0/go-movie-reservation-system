@@ -25,3 +25,16 @@ We have intentionally left out the implementation details to encourage you to th
 - Users should be able to reserve seats for a showtime, see the available seats, and select the seats they want.
 - Users should be able to see their reservations and cancel them (only upcoming ones).
 - Admins should be able to see all reservations, capacity, and revenue.
+
+## DB Plan
+
+### Users
+
+- id uint PRIMARY KEY
+- full_name string
+- email string UNIQUE
+- email_verified_at timestamp nullable
+- password string
+- role string (admin, user) default: user
+- created_at timestamp
+- updated_at timestamp
