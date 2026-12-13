@@ -27,7 +27,7 @@ func NewRouter(db *gorm.DB, cfg config.Config) *gin.Engine {
 
 	// Auth
 	userRepo := users.NewRepository(db)
-	authService := auth.NewService(userRepo, verificationRepo, cfg.JWTSecret, cfg.JWTExpiry)
+	authService := auth.NewService(db, userRepo, verificationRepo, cfg.JWTSecret, cfg.JWTExpiry)
 	authHandler := auth.NewHandler(authService)
 	authHandler.RegisterRoutes(api.Group("/auth"))
 

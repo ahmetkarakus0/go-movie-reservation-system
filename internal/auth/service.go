@@ -12,14 +12,15 @@ import (
 )
 
 type Service struct {
+	db            *gorm.DB
 	users         *users.Repository
 	verifications *verifications.Repository
 	jwtSecret     string
 	jwtExpiry     time.Duration
 }
 
-func NewService(u *users.Repository, v *verifications.Repository, secret string, expiry time.Duration) *Service {
-	return &Service{users: u, verifications: v, jwtSecret: secret, jwtExpiry: expiry}
+func NewService(db *gorm.DB, u *users.Repository, v *verifications.Repository, secret string, expiry time.Duration) *Service {
+	return &Service{db: db, users: u, verifications: v, jwtSecret: secret, jwtExpiry: expiry}
 }
 
 var ErrEmailTaken = errors.New("email already in use")
@@ -44,22 +45,26 @@ func (s *Service) Register(ctx context.Context, req RegisterRequest) (*users.Use
 		HashedPassword: string(passwordHash),
 		Role:           users.UserRole,
 	}
-	if err := s.users.Create(ctx, user); err != nil {
-		return nil, err
-	}
 
 	_, tokenHash, err := verifications.GenerateToken()
 	if err != nil {
 		return nil, err
 	}
 
-	verification := &verifications.Verification{
-		UserID:      user.ID,
-		HashedToken: tokenHash,
-		ExpiresAt:   time.Now().Add(24 * time.Hour),
-	}
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := s.users.WithTx(tx).Create(ctx, user); err != nil {
+			return err
+		}
 
-	if err := s.verifications.Create(ctx, verification); err != nil {
+		verification := &verifications.Verification{
+			UserID:      user.ID,
+			HashedToken: tokenHash,
+			ExpiresAt:   time.Now().Add(24 * time.Hour),
+		}
+
+		return s.verifications.WithTx(tx).Create(ctx, verification)
+	})
+	if err != nil {
 		return nil, err
 	}
 
