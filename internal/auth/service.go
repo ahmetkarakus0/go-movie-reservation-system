@@ -50,6 +50,7 @@ func (s *Service) Register(ctx context.Context, req RegisterRequest) (*users.Use
 }
 
 var ErrInvalidCredentials = errors.New("invalid credentials")
+var ErrEmailNotVerified = errors.New("email is not verified")
 
 func (s *Service) Login(ctx context.Context, req LoginRequest) (string, *users.User, error) {
 	user, err := s.users.FindByEmail(ctx, req.Email)
@@ -60,6 +61,10 @@ func (s *Service) Login(ctx context.Context, req LoginRequest) (string, *users.U
 
 	if err != nil {
 		return "", nil, err
+	}
+
+	if user.EmailVerifiedAt == nil {
+		return "", nil, ErrEmailNotVerified
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.HashedPassword), []byte(req.Password)); err != nil {
