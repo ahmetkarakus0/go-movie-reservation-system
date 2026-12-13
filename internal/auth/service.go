@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"movie-reservation-system/internal/users"
+	"movie-reservation-system/internal/verifications"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -11,13 +12,14 @@ import (
 )
 
 type Service struct {
-	users     *users.Repository
-	jwtSecret string
-	jwtExpiry time.Duration
+	users         *users.Repository
+	verifications *verifications.Repository
+	jwtSecret     string
+	jwtExpiry     time.Duration
 }
 
-func NewService(u *users.Repository, secret string, expiry time.Duration) *Service {
-	return &Service{users: u, jwtSecret: secret, jwtExpiry: expiry}
+func NewService(u *users.Repository, v *verifications.Repository, secret string, expiry time.Duration) *Service {
+	return &Service{users: u, verifications: v, jwtSecret: secret, jwtExpiry: expiry}
 }
 
 var ErrEmailTaken = errors.New("email already in use")
@@ -31,7 +33,7 @@ func (s *Service) Register(ctx context.Context, req RegisterRequest) (*users.Use
 		return nil, err
 	}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	passwordHash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, err
 	}
@@ -39,10 +41,25 @@ func (s *Service) Register(ctx context.Context, req RegisterRequest) (*users.Use
 	user := &users.User{
 		FullName:       req.FullName,
 		Email:          req.Email,
-		HashedPassword: string(hash),
+		HashedPassword: string(passwordHash),
 		Role:           users.UserRole,
 	}
 	if err := s.users.Create(ctx, user); err != nil {
+		return nil, err
+	}
+
+	_, tokenHash, err := verifications.GenerateToken()
+	if err != nil {
+		return nil, err
+	}
+
+	verification := &verifications.Verification{
+		UserID:      user.ID,
+		HashedToken: tokenHash,
+		ExpiresAt:   time.Now().Add(24 * time.Hour),
+	}
+
+	if err := s.verifications.Create(ctx, verification); err != nil {
 		return nil, err
 	}
 

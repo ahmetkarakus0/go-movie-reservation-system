@@ -4,6 +4,7 @@ import (
 	"movie-reservation-system/internal/auth"
 	"movie-reservation-system/internal/config"
 	"movie-reservation-system/internal/users"
+	"movie-reservation-system/internal/verifications"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -21,9 +22,12 @@ func NewRouter(db *gorm.DB, cfg config.Config) *gin.Engine {
 
 	api := router.Group("/api")
 
+	// Verifications
+	verificationRepo := verifications.NewRepository(db)
+
 	// Auth
 	userRepo := users.NewRepository(db)
-	authService := auth.NewService(userRepo, cfg.JWTSecret, cfg.JWTExpiry)
+	authService := auth.NewService(userRepo, verificationRepo, cfg.JWTSecret, cfg.JWTExpiry)
 	authHandler := auth.NewHandler(authService)
 	authHandler.RegisterRoutes(api.Group("/auth"))
 
