@@ -25,18 +25,18 @@ func NewService(db *gorm.DB, u *users.Repository, v *verifications.Repository, s
 
 var ErrEmailTaken = errors.New("email already in use")
 
-func (s *Service) Register(ctx context.Context, req RegisterRequest) (*users.User, error) {
+func (s *Service) Register(ctx context.Context, req RegisterRequest) (*users.User, string, error) {
 	_, err := s.users.FindByEmail(ctx, req.Email)
 	if err == nil {
-		return nil, ErrEmailTaken
+		return nil, "", ErrEmailTaken
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, err
+		return nil, "", err
 	}
 
 	passwordHash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	user := &users.User{
@@ -46,9 +46,9 @@ func (s *Service) Register(ctx context.Context, req RegisterRequest) (*users.Use
 		Role:           users.UserRole,
 	}
 
-	_, tokenHash, err := verifications.GenerateToken()
+	rawToken, tokenHash, err := verifications.GenerateToken()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -65,10 +65,35 @@ func (s *Service) Register(ctx context.Context, req RegisterRequest) (*users.Use
 		return s.verifications.WithTx(tx).Create(ctx, verification)
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
-	return user, nil
+	return user, rawToken, nil
+}
+
+var ErrInvalidToken = errors.New("invalid verification token")
+var ErrTokenExpired = errors.New("verification token expired")
+
+func (s *Service) Verify(ctx context.Context, rawToken string) error {
+	verification, err := s.verifications.FindByHashedToken(ctx, verifications.HashToken(rawToken))
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return ErrInvalidToken
+	}
+	if err != nil {
+		return err
+	}
+
+	if time.Now().After(verification.ExpiresAt) {
+		return ErrTokenExpired
+	}
+
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := s.users.WithTx(tx).MarkEmailVerified(ctx, verification.UserID); err != nil {
+			return err
+		}
+
+		return s.verifications.WithTx(tx).Delete(ctx, verification.ID)
+	})
 }
 
 var ErrInvalidCredentials = errors.New("invalid credentials")

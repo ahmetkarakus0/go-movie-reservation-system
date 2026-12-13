@@ -13,11 +13,11 @@ func GenerateToken() (raw string, hash string, err error) {
 	}
 
 	raw = hex.EncodeToString(b)
-	hash = hashToken(raw)
+	hash = HashToken(raw)
 	return raw, hash, nil
 }
 
-func hashToken(token string) string {
+func HashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
 }
