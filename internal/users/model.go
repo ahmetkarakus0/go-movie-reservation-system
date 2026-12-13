@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 type Role int
@@ -22,4 +23,12 @@ type User struct {
 	Role            Role       `gorm:"not null" json:"role"`
 	CreatedAt       time.Time  `gorm:"not null;default:now()" json:"created_at"`
 	UpdatedAt       time.Time  `gorm:"not null;default:now()" json:"updated_at"`
+}
+
+type Repository struct {
+	db *gorm.DB
+}
+
+func NewRepository(db *gorm.DB) *Repository {
+	return &Repository{db: db}
 }
