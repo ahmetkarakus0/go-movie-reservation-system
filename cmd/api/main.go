@@ -21,7 +21,7 @@ func main() {
 		log.Fatalf("User migration failed: %v", err)
 	}
 
-	router := app.NewRouter(db)
+	router := app.NewRouter(db, cfg)
 
 	router.Run(":8000")
 }

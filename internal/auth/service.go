@@ -4,17 +4,20 @@ import (
 	"context"
 	"errors"
 	"movie-reservation-system/internal/users"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
 type Service struct {
-	users *users.Repository
+	users     *users.Repository
+	jwtSecret string
+	jwtExpiry time.Duration
 }
 
-func NewService(u *users.Repository) *Service {
-	return &Service{users: u}
+func NewService(u *users.Repository, secret string, expiry time.Duration) *Service {
+	return &Service{users: u, jwtSecret: secret, jwtExpiry: expiry}
 }
 
 var ErrEmailTaken = errors.New("email already in use")
@@ -44,4 +47,29 @@ func (s *Service) Register(ctx context.Context, req RegisterRequest) (*users.Use
 	}
 
 	return user, nil
+}
+
+var ErrInvalidCredentials = errors.New("invalid credentials")
+
+func (s *Service) Login(ctx context.Context, req LoginRequest) (string, *users.User, error) {
+	user, err := s.users.FindByEmail(ctx, req.Email)
+
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", nil, ErrInvalidCredentials
+	}
+
+	if err != nil {
+		return "", nil, err
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(user.HashedPassword), []byte(req.Password)); err != nil {
+		return "", nil, ErrInvalidCredentials
+	}
+
+	token, err := s.generateToken(user)
+	if err != nil {
+		return "", nil, err
+	}
+
+	return token, user, nil
 }

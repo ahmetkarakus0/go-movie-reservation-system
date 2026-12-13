@@ -2,6 +2,7 @@ package app
 
 import (
 	"movie-reservation-system/internal/auth"
+	"movie-reservation-system/internal/config"
 	"movie-reservation-system/internal/users"
 	"net/http"
 
@@ -9,7 +10,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func NewRouter(db *gorm.DB) *gin.Engine {
+func NewRouter(db *gorm.DB, cfg config.Config) *gin.Engine {
 	router := gin.Default()
 
 	router.GET("/health", func(c *gin.Context) {
@@ -22,7 +23,7 @@ func NewRouter(db *gorm.DB) *gin.Engine {
 
 	// Auth
 	userRepo := users.NewRepository(db)
-	authService := auth.NewService(userRepo)
+	authService := auth.NewService(userRepo, cfg.JWTSecret, cfg.JWTExpiry)
 	authHandler := auth.NewHandler(authService)
 	authHandler.RegisterRoutes(api.Group("/auth"))
 
